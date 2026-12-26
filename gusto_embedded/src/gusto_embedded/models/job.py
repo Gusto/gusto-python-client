@@ -3,16 +3,67 @@
 from __future__ import annotations
 from .compensation import Compensation, CompensationTypedDict
 from .location import Location, LocationTypedDict
+from datetime import date
 from gusto_embedded.types import (
     BaseModel,
     Nullable,
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from gusto_embedded.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import List, Optional
 from typing_extensions import NotRequired, TypedDict
+
+
+class TreasuryTippedOccupationCodesModelTypedDict(TypedDict):
+    code: NotRequired[Nullable[str]]
+    r"""One of the valid TTOC code strings (e.g., \"101\"). Null on a future entry means the code is scheduled to be cleared on that date."""
+    effective_date: NotRequired[date]
+    r"""The date this code takes effect, in ISO 8601 format (YYYY-MM-DD)."""
+
+
+class TreasuryTippedOccupationCodesModel(BaseModel):
+    code: OptionalNullable[str] = UNSET
+    r"""One of the valid TTOC code strings (e.g., \"101\"). Null on a future entry means the code is scheduled to be cleared on that date."""
+
+    effective_date: Optional[date] = None
+    r"""The date this code takes effect, in ISO 8601 format (YYYY-MM-DD)."""
+
+    @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
+    def serialize_model(self, handler):
+        optional_fields = set(["code", "effective_date"])
+        nullable_fields = set(["code"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
+        serialized = handler(self)
+        m = {}
+
+        for n, f in type(self).model_fields.items():
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
+            val = serialized.get(k, serialized.get(n))
+            is_nullable_and_explicitly_set = (
+                k in nullable_fields
+                and (self.__pydantic_fields_set__.intersection({n}))  # pylint: disable=no-member
+            )
+
+            if val != UNSET_SENTINEL:
+                if (
+                    val is not None
+                    or k not in optional_fields
+                    or is_nullable_and_explicitly_set
+                ):
+                    m[k] = val
+
+        return m
 
 
 class JobTypedDict(TypedDict):
@@ -34,14 +85,20 @@ class JobTypedDict(TypedDict):
     r"""The current compensation rate of the job."""
     payment_unit: NotRequired[Nullable[str]]
     r"""The payment unit of the current compensation for the job."""
-    current_compensation_uuid: NotRequired[str]
-    r"""The UUID of the current compensation of the job."""
+    current_compensation_uuid: NotRequired[Nullable[str]]
+    r"""The UUID of the current compensation of the job. Null when the job has no current compensation."""
     two_percent_shareholder: NotRequired[bool]
     r"""Whether the employee owns at least 2% of the company."""
     state_wc_covered: NotRequired[Nullable[bool]]
     r"""Whether this job is eligible for workers' compensation coverage in the state of Washington (WA)."""
     state_wc_class_code: NotRequired[Nullable[str]]
     r"""The risk class code for workers' compensation in Washington state. Please visit [Washington state's Risk Class page](https://www.lni.wa.gov/insurance/rates-risk-classes/risk-classes-for-workers-compensation/risk-class-lookup#/) to learn more."""
+    treasury_tipped_occupation_codes: NotRequired[
+        List[TreasuryTippedOccupationCodesModelTypedDict]
+    ]
+    r"""The Treasury Tipped Occupation Codes (TTOC) for this job, earliest first. Each entry has an effective_date. The first entry is in effect today only if its effective_date is today or earlier. Every other entry is scheduled to take effect on its future effective_date. The list is empty when the job has no current or scheduled code.
+
+    """
     compensations: NotRequired[List[CompensationTypedDict]]
     location_uuid: NotRequired[str]
     r"""The uuid of the employee's work location."""
@@ -76,8 +133,8 @@ class Job(BaseModel):
     payment_unit: OptionalNullable[str] = UNSET
     r"""The payment unit of the current compensation for the job."""
 
-    current_compensation_uuid: Optional[str] = None
-    r"""The UUID of the current compensation of the job."""
+    current_compensation_uuid: OptionalNullable[str] = UNSET
+    r"""The UUID of the current compensation of the job. Null when the job has no current compensation."""
 
     two_percent_shareholder: Optional[bool] = None
     r"""Whether the employee owns at least 2% of the company."""
@@ -88,6 +145,13 @@ class Job(BaseModel):
     state_wc_class_code: OptionalNullable[str] = UNSET
     r"""The risk class code for workers' compensation in Washington state. Please visit [Washington state's Risk Class page](https://www.lni.wa.gov/insurance/rates-risk-classes/risk-classes-for-workers-compensation/risk-class-lookup#/) to learn more."""
 
+    treasury_tipped_occupation_codes: Optional[
+        List[TreasuryTippedOccupationCodesModel]
+    ] = None
+    r"""The Treasury Tipped Occupation Codes (TTOC) for this job, earliest first. Each entry has an effective_date. The first entry is in effect today only if its effective_date is today or earlier. Every other entry is scheduled to take effect on its future effective_date. The list is empty when the job has no current or scheduled code.
+
+    """
+
     compensations: Optional[List[Compensation]] = None
 
     location_uuid: Optional[str] = None
@@ -97,6 +161,9 @@ class Job(BaseModel):
     r"""The representation of an address in Gusto."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -111,20 +178,31 @@ class Job(BaseModel):
                 "two_percent_shareholder",
                 "state_wc_covered",
                 "state_wc_class_code",
+                "treasury_tipped_occupation_codes",
                 "compensations",
                 "location_uuid",
                 "location",
             ]
         )
         nullable_fields = set(
-            ["title", "payment_unit", "state_wc_covered", "state_wc_class_code"]
+            [
+                "title",
+                "payment_unit",
+                "current_compensation_uuid",
+                "state_wc_covered",
+                "state_wc_class_code",
+            ]
         )
         null_default_fields = set(["title"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

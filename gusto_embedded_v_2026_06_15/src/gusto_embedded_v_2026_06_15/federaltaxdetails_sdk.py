@@ -50,8 +50,8 @@ class FederalTaxDetailsSDK(BaseSDK):
             base_url = self._get_url(base_url, url_variables)
 
         request = models.GetV1CompaniesCompanyIDFederalTaxDetailsRequest(
-            company_id=company_id,
             x_gusto_api_version=x_gusto_api_version,
+            company_id=company_id,
         )
 
         req = self._build_request(
@@ -89,6 +89,11 @@ class FederalTaxDetailsSDK(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
+                tags=["Federal Tax Details"],
+                extensions={
+                    "x-gusto-integration-type": ["embedded"],
+                    "x-gusto-rswag": True,
+                },
             ),
             request=req,
             is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),
@@ -150,8 +155,8 @@ class FederalTaxDetailsSDK(BaseSDK):
             base_url = self._get_url(base_url, url_variables)
 
         request = models.GetV1CompaniesCompanyIDFederalTaxDetailsRequest(
-            company_id=company_id,
             x_gusto_api_version=x_gusto_api_version,
+            company_id=company_id,
         )
 
         req = self._build_request_async(
@@ -189,6 +194,11 @@ class FederalTaxDetailsSDK(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
+                tags=["Federal Tax Details"],
+                extensions={
+                    "x-gusto-integration-type": ["embedded"],
+                    "x-gusto-rswag": True,
+                },
             ),
             request=req,
             is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),
@@ -225,6 +235,7 @@ class FederalTaxDetailsSDK(BaseSDK):
         tax_payer_type: Optional[models.FederalTaxDetailsUpdateTaxPayerType] = None,
         filing_form: Optional[models.FederalTaxDetailsUpdateFilingForm] = None,
         taxable_as_scorp: Optional[bool] = None,
+        ssa_employer_pin: Optional[str] = None,
         retries: OptionalNullable[utils.RetryConfig] = UNSET,
         server_url: Optional[str] = None,
         timeout_ms: Optional[int] = None,
@@ -269,6 +280,7 @@ class FederalTaxDetailsSDK(BaseSDK):
             - 941 (Quarterly federal tax return form)
             - 944 (Annual federal tax return form)
         :param taxable_as_scorp: Whether the company is taxed as an S-Corporation
+        :param ssa_employer_pin: The company's SSA Employer Signature PIN, in the format `S-123456-7`. Can only be set after the company has finished onboarding. Omit to leave the stored PIN unchanged.
         :param retries: Override the default retry configuration for this method
         :param server_url: Override the default server URL for this method
         :param timeout_ms: Override the default request timeout configuration for this method in milliseconds
@@ -285,8 +297,8 @@ class FederalTaxDetailsSDK(BaseSDK):
             base_url = self._get_url(base_url, url_variables)
 
         request = models.PutV1CompaniesCompanyIDFederalTaxDetailsRequest(
-            company_id=company_id,
             x_gusto_api_version=x_gusto_api_version,
+            company_id=company_id,
             body=models.FederalTaxDetailsUpdate(
                 version=version,
                 legal_name=legal_name,
@@ -294,6 +306,7 @@ class FederalTaxDetailsSDK(BaseSDK):
                 tax_payer_type=tax_payer_type,
                 filing_form=filing_form,
                 taxable_as_scorp=taxable_as_scorp,
+                ssa_employer_pin=ssa_employer_pin,
             ),
         )
 
@@ -335,6 +348,11 @@ class FederalTaxDetailsSDK(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
+                tags=["Federal Tax Details"],
+                extensions={
+                    "x-gusto-integration-type": ["embedded"],
+                    "x-gusto-rswag": True,
+                },
             ),
             request=req,
             is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),
@@ -344,6 +362,11 @@ class FederalTaxDetailsSDK(BaseSDK):
         response_data: Any = None
         if utils.match_response(http_res, "200", "application/json"):
             return unmarshal_json_response(models.FederalTaxDetails, http_res)
+        if utils.match_response(http_res, "403", "application/json"):
+            response_data = unmarshal_json_response(
+                models.ForbiddenErrorObjectData, http_res
+            )
+            raise models.ForbiddenErrorObject(response_data, http_res)
         if utils.match_response(http_res, "404", "application/json"):
             response_data = unmarshal_json_response(
                 models.NotFoundErrorObjectData, http_res
@@ -376,6 +399,7 @@ class FederalTaxDetailsSDK(BaseSDK):
         tax_payer_type: Optional[models.FederalTaxDetailsUpdateTaxPayerType] = None,
         filing_form: Optional[models.FederalTaxDetailsUpdateFilingForm] = None,
         taxable_as_scorp: Optional[bool] = None,
+        ssa_employer_pin: Optional[str] = None,
         retries: OptionalNullable[utils.RetryConfig] = UNSET,
         server_url: Optional[str] = None,
         timeout_ms: Optional[int] = None,
@@ -420,6 +444,7 @@ class FederalTaxDetailsSDK(BaseSDK):
             - 941 (Quarterly federal tax return form)
             - 944 (Annual federal tax return form)
         :param taxable_as_scorp: Whether the company is taxed as an S-Corporation
+        :param ssa_employer_pin: The company's SSA Employer Signature PIN, in the format `S-123456-7`. Can only be set after the company has finished onboarding. Omit to leave the stored PIN unchanged.
         :param retries: Override the default retry configuration for this method
         :param server_url: Override the default server URL for this method
         :param timeout_ms: Override the default request timeout configuration for this method in milliseconds
@@ -436,8 +461,8 @@ class FederalTaxDetailsSDK(BaseSDK):
             base_url = self._get_url(base_url, url_variables)
 
         request = models.PutV1CompaniesCompanyIDFederalTaxDetailsRequest(
-            company_id=company_id,
             x_gusto_api_version=x_gusto_api_version,
+            company_id=company_id,
             body=models.FederalTaxDetailsUpdate(
                 version=version,
                 legal_name=legal_name,
@@ -445,6 +470,7 @@ class FederalTaxDetailsSDK(BaseSDK):
                 tax_payer_type=tax_payer_type,
                 filing_form=filing_form,
                 taxable_as_scorp=taxable_as_scorp,
+                ssa_employer_pin=ssa_employer_pin,
             ),
         )
 
@@ -486,6 +512,11 @@ class FederalTaxDetailsSDK(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
+                tags=["Federal Tax Details"],
+                extensions={
+                    "x-gusto-integration-type": ["embedded"],
+                    "x-gusto-rswag": True,
+                },
             ),
             request=req,
             is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),
@@ -495,6 +526,11 @@ class FederalTaxDetailsSDK(BaseSDK):
         response_data: Any = None
         if utils.match_response(http_res, "200", "application/json"):
             return unmarshal_json_response(models.FederalTaxDetails, http_res)
+        if utils.match_response(http_res, "403", "application/json"):
+            response_data = unmarshal_json_response(
+                models.ForbiddenErrorObjectData, http_res
+            )
+            raise models.ForbiddenErrorObject(response_data, http_res)
         if utils.match_response(http_res, "404", "application/json"):
             response_data = unmarshal_json_response(
                 models.NotFoundErrorObjectData, http_res

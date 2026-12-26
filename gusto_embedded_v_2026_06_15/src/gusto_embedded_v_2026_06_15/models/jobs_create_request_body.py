@@ -7,7 +7,10 @@ from gusto_embedded_v_2026_06_15.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from gusto_embedded_v_2026_06_15.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import Optional
 from typing_extensions import NotRequired, TypedDict
@@ -16,10 +19,10 @@ from typing_extensions import NotRequired, TypedDict
 class JobsCreateRequestBodyTypedDict(TypedDict):
     r"""Request body for creating a job."""
 
-    title: Nullable[str]
-    r"""The job title."""
     hire_date: str
     r"""The date when the employee was hired or rehired for the job."""
+    title: NotRequired[Nullable[str]]
+    r"""The job title."""
     two_percent_shareholder: NotRequired[bool]
     r"""Whether the employee owns at least 2% of the company."""
     state_wc_covered: NotRequired[Nullable[bool]]
@@ -31,11 +34,11 @@ class JobsCreateRequestBodyTypedDict(TypedDict):
 class JobsCreateRequestBody(BaseModel):
     r"""Request body for creating a job."""
 
-    title: Nullable[str]
-    r"""The job title."""
-
     hire_date: str
     r"""The date when the employee was hired or rehired for the job."""
+
+    title: OptionalNullable[str] = UNSET
+    r"""The job title."""
 
     two_percent_shareholder: Optional[bool] = None
     r"""Whether the employee owns at least 2% of the company."""
@@ -47,16 +50,28 @@ class JobsCreateRequestBody(BaseModel):
     r"""The risk class code for workers' compensation in Washington state. Please visit [Washington state's Risk Class page](https://www.lni.wa.gov/insurance/rates-risk-classes/risk-classes-for-workers-compensation/risk-class-lookup#/) to learn more."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
-            ["two_percent_shareholder", "state_wc_covered", "state_wc_class_code"]
+            [
+                "title",
+                "two_percent_shareholder",
+                "state_wc_covered",
+                "state_wc_class_code",
+            ]
         )
         nullable_fields = set(["title", "state_wc_covered", "state_wc_class_code"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields
