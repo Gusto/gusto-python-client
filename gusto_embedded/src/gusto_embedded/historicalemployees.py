@@ -58,6 +58,8 @@ class HistoricalEmployees(BaseSDK):
 
         Update a historical employee, an employee that was previously dismissed from the company in the current year.
 
+        Note: Garnishment data (`garnishments`, including child support) represents sensitive employee pay information. The `garnishments` field is only returned when the `garnishments:read` scope is included.
+
         scope: `employees:manage employees:write`
 
         If set, this operation will use `company_access_auth` from the global security.
@@ -166,6 +168,11 @@ class HistoricalEmployees(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
+                tags=["Employees"],
+                extensions={
+                    "x-gusto-integration-type": ["embedded"],
+                    "x-gusto-rswag": True,
+                },
             ),
             request=req,
             is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),
@@ -240,6 +247,8 @@ class HistoricalEmployees(BaseSDK):
         r"""Update a historical employee
 
         Update a historical employee, an employee that was previously dismissed from the company in the current year.
+
+        Note: Garnishment data (`garnishments`, including child support) represents sensitive employee pay information. The `garnishments` field is only returned when the `garnishments:read` scope is included.
 
         scope: `employees:manage employees:write`
 
@@ -349,6 +358,11 @@ class HistoricalEmployees(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
+                tags=["Employees"],
+                extensions={
+                    "x-gusto-integration-type": ["embedded"],
+                    "x-gusto-rswag": True,
+                },
             ),
             request=req,
             is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),

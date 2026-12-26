@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 from enum import Enum
-from gusto_app_integration.types import BaseModel, UNSET_SENTINEL
+from gusto_app_integration.types import (
+    BaseModel,
+    UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
+)
+from gusto_app_integration.types.basemodel import current_filtered_dump
 from gusto_app_integration.utils import (
     FieldMetadata,
     HeaderMetadata,
@@ -21,13 +27,22 @@ class GetV1CompaniesCompanyIDEmployeesHeaderXGustoAPIVersion(str, Enum):
     TWO_THOUSAND_AND_TWENTY_FIVE_MINUS_06_MINUS_15 = "2025-06-15"
 
 
-class Include(str, Enum):
+class GetV1CompaniesCompanyIDEmployeesQueryParamInclude(str, Enum):
     ALL_COMPENSATIONS = "all_compensations"
     ALL_HOME_ADDRESSES = "all_home_addresses"
     COMPANY_NAME = "company_name"
     CURRENT_HOME_ADDRESS = "current_home_address"
     CUSTOM_FIELDS = "custom_fields"
     PORTAL_INVITATIONS = "portal_invitations"
+
+
+class FlsaStatus(str, Enum):
+    EXEMPT = "Exempt"
+    NONEXEMPT = "Nonexempt"
+    SALARIED_NONEXEMPT = "Salaried Nonexempt"
+    OWNER = "Owner"
+    COMMISSION_ONLY_EXEMPT = "Commission Only Exempt"
+    COMMISSION_ONLY_NONEXEMPT = "Commission Only Nonexempt"
 
 
 class GetV1CompaniesCompanyIDEmployeesRequestTypedDict(TypedDict):
@@ -45,7 +60,7 @@ class GetV1CompaniesCompanyIDEmployeesRequestTypedDict(TypedDict):
     r"""A string to search for in the object's names"""
     sort_by: NotRequired[str]
     r"""Sort employees by a given field. Cannot be used with search_term. Append `:asc` or `:desc` to specify direction (e.g., `name:desc`). Defaults to ascending."""
-    include: NotRequired[List[Include]]
+    include: NotRequired[List[GetV1CompaniesCompanyIDEmployeesQueryParamInclude]]
     r"""Include the requested attribute(s) in each employee response. Multiple options are comma separated."""
     onboarded: NotRequired[bool]
     r"""Filters employees by those who have completed onboarding"""
@@ -55,6 +70,8 @@ class GetV1CompaniesCompanyIDEmployeesRequestTypedDict(TypedDict):
     r"""Filters employees by those who have been or are scheduled to be terminated"""
     terminated_today: NotRequired[bool]
     r"""Filters employees by those who have been terminated and whose termination is in effect today (excludes active and scheduled to be terminated)"""
+    flsa_status: NotRequired[List[FlsaStatus]]
+    r"""Filters employees whose current compensation has any of the given FLSA statuses. Send each value with the bracketed name (e.g. `flsa_status[]=Nonexempt&flsa_status[]=Salaried Nonexempt`). Requires `compensations:read` scope."""
     uuids: NotRequired[List[str]]
     r"""Optional subset of employees to fetch."""
     page: NotRequired[int]
@@ -101,7 +118,7 @@ class GetV1CompaniesCompanyIDEmployeesRequest(BaseModel):
     r"""Sort employees by a given field. Cannot be used with search_term. Append `:asc` or `:desc` to specify direction (e.g., `name:desc`). Defaults to ascending."""
 
     include: Annotated[
-        Optional[List[Include]],
+        Optional[List[GetV1CompaniesCompanyIDEmployeesQueryParamInclude]],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=False)),
     ] = None
     r"""Include the requested attribute(s) in each employee response. Multiple options are comma separated."""
@@ -130,6 +147,12 @@ class GetV1CompaniesCompanyIDEmployeesRequest(BaseModel):
     ] = None
     r"""Filters employees by those who have been terminated and whose termination is in effect today (excludes active and scheduled to be terminated)"""
 
+    flsa_status: Annotated[
+        Optional[List[FlsaStatus]],
+        FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
+    ] = None
+    r"""Filters employees whose current compensation has any of the given FLSA statuses. Send each value with the bracketed name (e.g. `flsa_status[]=Nonexempt&flsa_status[]=Salaried Nonexempt`). Requires `compensations:read` scope."""
+
     uuids: Annotated[
         Optional[List[str]],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=False)),
@@ -149,6 +172,9 @@ class GetV1CompaniesCompanyIDEmployeesRequest(BaseModel):
     r"""Number of objects per page. For majority of endpoints will default to 25"""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -162,16 +188,21 @@ class GetV1CompaniesCompanyIDEmployeesRequest(BaseModel):
                 "onboarded_active",
                 "terminated",
                 "terminated_today",
+                "flsa_status",
                 "uuids",
                 "page",
                 "per",
             ]
         )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
 
             if val != UNSET_SENTINEL:
