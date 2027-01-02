@@ -9,7 +9,10 @@ from gusto_embedded_v_2026_06_15.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from gusto_embedded_v_2026_06_15.types.basemodel import current_filtered_dump
 from pydantic import field_serializer, model_serializer
 from typing import Optional
 from typing_extensions import NotRequired, TypedDict
@@ -43,7 +46,7 @@ class ContractorPaymentForGroupTypedDict(TypedDict):
 
     uuid: NotRequired[str]
     r"""The unique identifier of the contractor payment in Gusto."""
-    contractor_uuid: NotRequired[str]
+    contractor_uuid: NotRequired[Nullable[str]]
     r"""The UUID of the contractor."""
     bonus: NotRequired[str]
     r"""The bonus amount in the payment."""
@@ -77,7 +80,7 @@ class ContractorPaymentForGroup(BaseModel):
     uuid: Optional[str] = None
     r"""The unique identifier of the contractor payment in Gusto."""
 
-    contractor_uuid: Optional[str] = None
+    contractor_uuid: OptionalNullable[str] = UNSET
     r"""The UUID of the contractor."""
 
     bonus: Optional[str] = None
@@ -144,6 +147,9 @@ class ContractorPaymentForGroup(BaseModel):
         return value
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -163,12 +169,16 @@ class ContractorPaymentForGroup(BaseModel):
                 "memo",
             ]
         )
-        nullable_fields = set(["invoice_number", "memo"])
+        nullable_fields = set(["contractor_uuid", "invoice_number", "memo"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

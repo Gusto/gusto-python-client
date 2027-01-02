@@ -9,7 +9,10 @@ from gusto_embedded_v_2026_06_15.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from gusto_embedded_v_2026_06_15.types.basemodel import current_filtered_dump
 from pydantic import field_serializer, model_serializer
 from typing import Optional
 from typing_extensions import NotRequired, TypedDict
@@ -74,6 +77,8 @@ class AchTransactionTypedDict(TypedDict):
     r"""The amount of money moved by the ACH transaction. This amount is always non-negative."""
     description: NotRequired[str]
     r"""The description of the ACH transaction. Can be used to identify the ACH transaction on the recipient's bank statement."""
+    ach_trace_identifier: NotRequired[Nullable[str]]
+    r"""The ACH trace number of the transaction, which can be used to reconcile it against bank records."""
 
 
 class AchTransaction(BaseModel):
@@ -121,6 +126,9 @@ class AchTransaction(BaseModel):
     description: Optional[str] = None
     r"""The description of the ACH transaction. Can be used to identify the ACH transaction on the recipient's bank statement."""
 
+    ach_trace_identifier: OptionalNullable[str] = UNSET
+    r"""The ACH trace number of the transaction, which can be used to reconcile it against bank records."""
+
     @field_serializer("payment_event_type")
     def serialize_payment_event_type(self, value):
         if isinstance(value, str):
@@ -158,6 +166,9 @@ class AchTransaction(BaseModel):
         return value
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -174,14 +185,19 @@ class AchTransaction(BaseModel):
                 "payment_date",
                 "amount",
                 "description",
+                "ach_trace_identifier",
             ]
         )
-        nullable_fields = set(["recipient_type", "error_code"])
+        nullable_fields = set(["recipient_type", "error_code", "ach_trace_identifier"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

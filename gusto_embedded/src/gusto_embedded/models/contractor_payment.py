@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 from enum import Enum
-from gusto_embedded.types import BaseModel, UNSET_SENTINEL
+from gusto_embedded.types import (
+    BaseModel,
+    Nullable,
+    OptionalNullable,
+    UNSET,
+    UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
+)
+from gusto_embedded.types.basemodel import current_filtered_dump
 import pydantic
 from pydantic import model_serializer
 from typing import Optional
@@ -37,7 +46,7 @@ class ContractorPaymentTypedDict(TypedDict):
 
     uuid: str
     r"""The unique identifier of the contractor payment in Gusto."""
-    contractor_uuid: NotRequired[str]
+    contractor_uuid: NotRequired[Nullable[str]]
     r"""The UUID of the contractor."""
     bonus: NotRequired[str]
     r"""The bonus amount in the payment."""
@@ -69,7 +78,7 @@ class ContractorPayment(BaseModel):
     uuid: str
     r"""The unique identifier of the contractor payment in Gusto."""
 
-    contractor_uuid: Optional[str] = None
+    contractor_uuid: OptionalNullable[str] = UNSET
     r"""The UUID of the contractor."""
 
     bonus: Optional[str] = None
@@ -106,6 +115,9 @@ class ContractorPayment(BaseModel):
     r"""(hours * hourly_rate) + wage + bonus"""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -123,15 +135,28 @@ class ContractorPayment(BaseModel):
                 "wage_total",
             ]
         )
+        nullable_fields = set(["contractor_uuid"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
+            is_nullable_and_explicitly_set = (
+                k in nullable_fields
+                and (self.__pydantic_fields_set__.intersection({n}))  # pylint: disable=no-member
+            )
 
             if val != UNSET_SENTINEL:
-                if val is not None or k not in optional_fields:
+                if (
+                    val is not None
+                    or k not in optional_fields
+                    or is_nullable_and_explicitly_set
+                ):
                     m[k] = val
 
         return m

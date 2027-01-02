@@ -1,0 +1,10 @@
+# Breaks
+
+
+## Fields
+
+| Field                                                                                  | Type                                                                                   | Required                                                                               | Description                                                                            |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `start_time`                                                                           | [date](https://docs.python.org/3/library/datetime.html#date-objects)                   | :heavy_check_mark:                                                                     | ISO 8601 timestamp of when the break was started.                                      |
+| `end_time`                                                                             | [date](https://docs.python.org/3/library/datetime.html#date-objects)                   | :heavy_minus_sign:                                                                     | ISO 8601 timestamp of when the break was ended. Required when `shift_ended_at` is set. |
+| `break_rule_uuid`                                                                      | *Optional[str]*                                                                        | :heavy_minus_sign:                                                                     | Unique identifier of the break rule that applies to this break.                        |

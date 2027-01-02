@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 from .contractor_payment import ContractorPayment, ContractorPaymentTypedDict
-from gusto_embedded_v_2026_06_15.types import BaseModel, UNSET_SENTINEL
+from gusto_embedded_v_2026_06_15.types import (
+    BaseModel,
+    Nullable,
+    OptionalNullable,
+    UNSET,
+    UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
+)
+from gusto_embedded_v_2026_06_15.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import List, Optional
 from typing_extensions import NotRequired, TypedDict
@@ -27,13 +36,20 @@ class ContractorPaymentSummaryByDatesTotal(BaseModel):
     r"""The total wages for contractor payments within a given time period."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(["reimbursements", "wages"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
 
             if val != UNSET_SENTINEL:
@@ -44,7 +60,7 @@ class ContractorPaymentSummaryByDatesTotal(BaseModel):
 
 
 class ContractorPaymentSummaryByDatesContractorPaymentsTypedDict(TypedDict):
-    contractor_uuid: NotRequired[str]
+    contractor_uuid: NotRequired[Nullable[str]]
     r"""The UUID of the contractor."""
     check_date: NotRequired[str]
     r"""The payment check date."""
@@ -57,7 +73,7 @@ class ContractorPaymentSummaryByDatesContractorPaymentsTypedDict(TypedDict):
 
 
 class ContractorPaymentSummaryByDatesContractorPayments(BaseModel):
-    contractor_uuid: Optional[str] = None
+    contractor_uuid: OptionalNullable[str] = UNSET
     r"""The UUID of the contractor."""
 
     check_date: Optional[str] = None
@@ -73,6 +89,9 @@ class ContractorPaymentSummaryByDatesContractorPayments(BaseModel):
     r"""The contractor's payments within a given time period."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -83,15 +102,28 @@ class ContractorPaymentSummaryByDatesContractorPayments(BaseModel):
                 "payments",
             ]
         )
+        nullable_fields = set(["contractor_uuid"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
+            is_nullable_and_explicitly_set = (
+                k in nullable_fields
+                and (self.__pydantic_fields_set__.intersection({n}))  # pylint: disable=no-member
+            )
 
             if val != UNSET_SENTINEL:
-                if val is not None or k not in optional_fields:
+                if (
+                    val is not None
+                    or k not in optional_fields
+                    or is_nullable_and_explicitly_set
+                ):
                     m[k] = val
 
         return m
@@ -120,13 +152,20 @@ class ContractorPaymentSummaryByDates(BaseModel):
     r"""The individual contractor payments, within a given time period, grouped by check date."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(["total", "contractor_payments"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
 
             if val != UNSET_SENTINEL:
