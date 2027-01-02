@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 from enum import Enum
-from gusto_embedded_v_2026_06_15.types import BaseModel, UNSET_SENTINEL
+from gusto_embedded_v_2026_06_15.types import (
+    BaseModel,
+    UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
+)
+from gusto_embedded_v_2026_06_15.types.basemodel import current_filtered_dump
 from gusto_embedded_v_2026_06_15.utils import (
     FieldMetadata,
     HeaderMetadata,
@@ -30,6 +36,15 @@ class GetV1CompaniesCompanyIDEmployeesQueryParamInclude(str, Enum):
     PORTAL_INVITATIONS = "portal_invitations"
 
 
+class QueryParamFlsaStatus(str, Enum):
+    EXEMPT = "Exempt"
+    NONEXEMPT = "Nonexempt"
+    SALARIED_NONEXEMPT = "Salaried Nonexempt"
+    OWNER = "Owner"
+    COMMISSION_ONLY_EXEMPT = "Commission Only Exempt"
+    COMMISSION_ONLY_NONEXEMPT = "Commission Only Nonexempt"
+
+
 class GetV1CompaniesCompanyIDEmployeesRequestTypedDict(TypedDict):
     company_id: str
     r"""The UUID of the company"""
@@ -55,6 +70,8 @@ class GetV1CompaniesCompanyIDEmployeesRequestTypedDict(TypedDict):
     r"""Filters employees by those who have been or are scheduled to be terminated"""
     terminated_today: NotRequired[bool]
     r"""Filters employees by those who have been terminated and whose termination is in effect today (excludes active and scheduled to be terminated)"""
+    flsa_status: NotRequired[List[QueryParamFlsaStatus]]
+    r"""Filters employees whose current compensation has any of the given FLSA statuses. Send each value with the bracketed name (e.g. `flsa_status[]=Nonexempt&flsa_status[]=Salaried Nonexempt`). Requires `compensations:read` scope."""
     uuids: NotRequired[List[str]]
     r"""Optional subset of employees to fetch."""
     page: NotRequired[int]
@@ -130,6 +147,12 @@ class GetV1CompaniesCompanyIDEmployeesRequest(BaseModel):
     ] = None
     r"""Filters employees by those who have been terminated and whose termination is in effect today (excludes active and scheduled to be terminated)"""
 
+    flsa_status: Annotated[
+        Optional[List[QueryParamFlsaStatus]],
+        FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
+    ] = None
+    r"""Filters employees whose current compensation has any of the given FLSA statuses. Send each value with the bracketed name (e.g. `flsa_status[]=Nonexempt&flsa_status[]=Salaried Nonexempt`). Requires `compensations:read` scope."""
+
     uuids: Annotated[
         Optional[List[str]],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=False)),
@@ -149,6 +172,9 @@ class GetV1CompaniesCompanyIDEmployeesRequest(BaseModel):
     r"""Number of objects per page. For majority of endpoints will default to 25"""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -162,16 +188,21 @@ class GetV1CompaniesCompanyIDEmployeesRequest(BaseModel):
                 "onboarded_active",
                 "terminated",
                 "terminated_today",
+                "flsa_status",
                 "uuids",
                 "page",
                 "per",
             ]
         )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
 
             if val != UNSET_SENTINEL:

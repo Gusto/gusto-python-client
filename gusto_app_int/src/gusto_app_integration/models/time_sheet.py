@@ -9,7 +9,10 @@ from gusto_app_integration.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from gusto_app_integration.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import Dict, List, Optional
 from typing_extensions import NotRequired, TypedDict
@@ -58,13 +61,20 @@ class Entries(BaseModel):
     r"""Pay classification for the entry."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(["uuid", "hours_worked", "pay_classification"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
 
             if val != UNSET_SENTINEL:
@@ -91,11 +101,11 @@ class TimeSheetTypedDict(TypedDict):
     r"""Unique identifier of the entity associated with the time sheet."""
     version: NotRequired[str]
     r"""The current version of the object. See the [versioning guide](https://docs.gusto.com/app-integrations/docs/idempotency) for information on how to use this field."""
-    job_uuid: NotRequired[str]
+    job_uuid: NotRequired[Nullable[str]]
     r"""Unique identifier of the job for which time was reported."""
     shift_started_at: NotRequired[datetime]
     r"""The start time of the shift."""
-    shift_ended_at: NotRequired[datetime]
+    shift_ended_at: NotRequired[Nullable[datetime]]
     r"""The end time of the shift. If the shift is still ongoing this field will be null."""
     created_at: NotRequired[datetime]
     r"""Datetime for when time sheet was created."""
@@ -103,7 +113,7 @@ class TimeSheetTypedDict(TypedDict):
     r"""Datetime for when time sheet was updated."""
     synced_to_payroll_at: NotRequired[Nullable[datetime]]
     r"""Datetime for when time sheet was synced to payroll. Null if the time sheet has not yet been synced to payroll."""
-    metadata: NotRequired[Dict[str, str]]
+    metadata: NotRequired[Nullable[Dict[str, str]]]
     r"""Metadata associated with the time sheet. Key-value pairs of arbitrary data. Both keys and values must be strings."""
     entries: NotRequired[List[EntriesTypedDict]]
     r"""Entries associated with the time sheet."""
@@ -133,13 +143,13 @@ class TimeSheet(BaseModel):
     version: Optional[str] = None
     r"""The current version of the object. See the [versioning guide](https://docs.gusto.com/app-integrations/docs/idempotency) for information on how to use this field."""
 
-    job_uuid: Optional[str] = None
+    job_uuid: OptionalNullable[str] = UNSET
     r"""Unique identifier of the job for which time was reported."""
 
     shift_started_at: Optional[datetime] = None
     r"""The start time of the shift."""
 
-    shift_ended_at: Optional[datetime] = None
+    shift_ended_at: OptionalNullable[datetime] = UNSET
     r"""The end time of the shift. If the shift is still ongoing this field will be null."""
 
     created_at: Optional[datetime] = None
@@ -151,13 +161,16 @@ class TimeSheet(BaseModel):
     synced_to_payroll_at: OptionalNullable[datetime] = UNSET
     r"""Datetime for when time sheet was synced to payroll. Null if the time sheet has not yet been synced to payroll."""
 
-    metadata: Optional[Dict[str, str]] = None
+    metadata: OptionalNullable[Dict[str, str]] = UNSET
     r"""Metadata associated with the time sheet. Key-value pairs of arbitrary data. Both keys and values must be strings."""
 
     entries: Optional[List[Entries]] = None
     r"""Entries associated with the time sheet."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -178,12 +191,18 @@ class TimeSheet(BaseModel):
                 "entries",
             ]
         )
-        nullable_fields = set(["synced_to_payroll_at"])
+        nullable_fields = set(
+            ["job_uuid", "shift_ended_at", "synced_to_payroll_at", "metadata"]
+        )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

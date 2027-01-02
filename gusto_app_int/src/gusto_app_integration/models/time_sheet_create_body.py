@@ -3,10 +3,23 @@
 from __future__ import annotations
 from datetime import datetime
 from enum import Enum
-from gusto_app_integration.types import BaseModel, UNSET_SENTINEL
+from gusto_app_integration.types import (
+    BaseModel,
+    UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
+)
+from gusto_app_integration.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import Dict, List, Optional
 from typing_extensions import NotRequired, TypedDict
+
+
+class TimeSheetCreateBodyEntityType(str, Enum):
+    r"""Type of entity associated with the time sheet."""
+
+    EMPLOYEE = "Employee"
+    CONTRACTOR = "Contractor"
 
 
 class TimeSheetCreateBodyPayClassification(str, Enum):
@@ -18,34 +31,18 @@ class TimeSheetCreateBodyPayClassification(str, Enum):
 
 
 class TimeSheetCreateBodyEntriesTypedDict(TypedDict):
-    hours_worked: NotRequired[float]
+    hours_worked: float
     r"""Hours worked for this pay classification. Should be passed as number with up to 3 decimal places."""
-    pay_classification: NotRequired[TimeSheetCreateBodyPayClassification]
+    pay_classification: TimeSheetCreateBodyPayClassification
     r"""Pay classification for the entry."""
 
 
 class TimeSheetCreateBodyEntries(BaseModel):
-    hours_worked: Optional[float] = None
+    hours_worked: float
     r"""Hours worked for this pay classification. Should be passed as number with up to 3 decimal places."""
 
-    pay_classification: Optional[TimeSheetCreateBodyPayClassification] = None
+    pay_classification: TimeSheetCreateBodyPayClassification
     r"""Pay classification for the entry."""
-
-    @model_serializer(mode="wrap")
-    def serialize_model(self, handler):
-        optional_fields = set(["hours_worked", "pay_classification"])
-        serialized = handler(self)
-        m = {}
-
-        for n, f in type(self).model_fields.items():
-            k = f.alias or n
-            val = serialized.get(k, serialized.get(n))
-
-            if val != UNSET_SENTINEL:
-                if val is not None or k not in optional_fields:
-                    m[k] = val
-
-        return m
 
 
 class TimeSheetCreateBodyTypedDict(TypedDict):
@@ -53,14 +50,14 @@ class TimeSheetCreateBodyTypedDict(TypedDict):
 
     entity_uuid: str
     r"""Unique identifier of the entity associated with the time sheet."""
-    entity_type: str
+    entity_type: TimeSheetCreateBodyEntityType
     r"""Type of entity associated with the time sheet."""
     time_zone: str
     r"""Time zone of where the time is tracked."""
     shift_started_at: datetime
     r"""ISO 8601 timestamp of when the shift was started."""
     job_uuid: NotRequired[str]
-    r"""Unique identifier of the job for which time is tracked."""
+    r"""Unique identifier of the job for which time is tracked. Required for employees. Must be omitted for contractors."""
     shift_ended_at: NotRequired[datetime]
     r"""ISO 8601 timestamp of when the shift was ended. If the shift is still ongoing you can omit this field."""
     metadata: NotRequired[Dict[str, str]]
@@ -75,7 +72,7 @@ class TimeSheetCreateBody(BaseModel):
     entity_uuid: str
     r"""Unique identifier of the entity associated with the time sheet."""
 
-    entity_type: str
+    entity_type: TimeSheetCreateBodyEntityType
     r"""Type of entity associated with the time sheet."""
 
     time_zone: str
@@ -85,7 +82,7 @@ class TimeSheetCreateBody(BaseModel):
     r"""ISO 8601 timestamp of when the shift was started."""
 
     job_uuid: Optional[str] = None
-    r"""Unique identifier of the job for which time is tracked."""
+    r"""Unique identifier of the job for which time is tracked. Required for employees. Must be omitted for contractors."""
 
     shift_ended_at: Optional[datetime] = None
     r"""ISO 8601 timestamp of when the shift was ended. If the shift is still ongoing you can omit this field."""
@@ -97,13 +94,20 @@ class TimeSheetCreateBody(BaseModel):
     r"""Entries associated with the time sheet."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(["job_uuid", "shift_ended_at", "metadata", "entries"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
 
             if val != UNSET_SENTINEL:

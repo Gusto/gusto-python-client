@@ -3,10 +3,20 @@
 from __future__ import annotations
 from datetime import datetime
 from enum import Enum
-from gusto_app_integration_v_2026_06_15.types import BaseModel, UNSET_SENTINEL
+from gusto_app_integration_v_2026_06_15.types import (
+    BaseModel,
+    Nullable,
+    OptionalNullable,
+    UNSET,
+    UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
+)
+from gusto_app_integration_v_2026_06_15.types.basemodel import current_filtered_dump
+import pydantic
 from pydantic import model_serializer
 from typing import Dict, List, Optional
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import Annotated, NotRequired, TypedDict
 
 
 class TimeSheetUpdateBodyPayClassification(str, Enum):
@@ -24,6 +34,8 @@ class TimeSheetUpdateBodyEntriesTypedDict(TypedDict):
     r"""Hours worked for this pay classification. Should be passed as number with up to 3 decimal places."""
     pay_classification: NotRequired[TimeSheetUpdateBodyPayClassification]
     r"""Pay classification for the entry."""
+    destroy: NotRequired[bool]
+    r"""Set to `true` with `uuid` to delete the entry."""
 
 
 class TimeSheetUpdateBodyEntries(BaseModel):
@@ -36,14 +48,26 @@ class TimeSheetUpdateBodyEntries(BaseModel):
     pay_classification: Optional[TimeSheetUpdateBodyPayClassification] = None
     r"""Pay classification for the entry."""
 
+    destroy: Annotated[Optional[bool], pydantic.Field(alias="_destroy")] = None
+    r"""Set to `true` with `uuid` to delete the entry."""
+
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
-        optional_fields = set(["uuid", "hours_worked", "pay_classification"])
+        optional_fields = set(
+            ["uuid", "hours_worked", "pay_classification", "_destroy"]
+        )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
 
             if val != UNSET_SENTINEL:
@@ -58,17 +82,13 @@ class TimeSheetUpdateBodyTypedDict(TypedDict):
 
     version: str
     r"""The current version of the object. See the [versioning guide](https://docs.gusto.com/embedded-payroll/docs/idempotency) for information on how to use this field."""
-    entity_uuid: NotRequired[str]
-    r"""Unique identifier of the entity associated with the time sheet."""
-    entity_type: NotRequired[str]
-    r"""Type of entity associated with the time sheet."""
     job_uuid: NotRequired[str]
     r"""Unique identifier of the job for which time was tracked. Currently is only supported for employees."""
     time_zone: NotRequired[str]
     r"""Time zone of where the time was tracked."""
     shift_started_at: NotRequired[datetime]
     r"""The start time of the shift. Timestamp should be in ISO8601"""
-    shift_ended_at: NotRequired[datetime]
+    shift_ended_at: NotRequired[Nullable[datetime]]
     r"""The end time of the shift. If the shift is still ongoing this will be null."""
     metadata: NotRequired[Dict[str, str]]
     r"""Metadata associated with the time sheet. Key-value pairs of arbitrary data. Both keys and values must be strings."""
@@ -82,12 +102,6 @@ class TimeSheetUpdateBody(BaseModel):
     version: str
     r"""The current version of the object. See the [versioning guide](https://docs.gusto.com/embedded-payroll/docs/idempotency) for information on how to use this field."""
 
-    entity_uuid: Optional[str] = None
-    r"""Unique identifier of the entity associated with the time sheet."""
-
-    entity_type: Optional[str] = None
-    r"""Type of entity associated with the time sheet."""
-
     job_uuid: Optional[str] = None
     r"""Unique identifier of the job for which time was tracked. Currently is only supported for employees."""
 
@@ -97,7 +111,7 @@ class TimeSheetUpdateBody(BaseModel):
     shift_started_at: Optional[datetime] = None
     r"""The start time of the shift. Timestamp should be in ISO8601"""
 
-    shift_ended_at: Optional[datetime] = None
+    shift_ended_at: OptionalNullable[datetime] = UNSET
     r"""The end time of the shift. If the shift is still ongoing this will be null."""
 
     metadata: Optional[Dict[str, str]] = None
@@ -107,11 +121,12 @@ class TimeSheetUpdateBody(BaseModel):
     r"""Entries associated with the time sheet."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
-                "entity_uuid",
-                "entity_type",
                 "job_uuid",
                 "time_zone",
                 "shift_started_at",
@@ -120,15 +135,34 @@ class TimeSheetUpdateBody(BaseModel):
                 "entries",
             ]
         )
+        nullable_fields = set(["shift_ended_at"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
+            is_nullable_and_explicitly_set = (
+                k in nullable_fields
+                and (self.__pydantic_fields_set__.intersection({n}))  # pylint: disable=no-member
+            )
 
             if val != UNSET_SENTINEL:
-                if val is not None or k not in optional_fields:
+                if (
+                    val is not None
+                    or k not in optional_fields
+                    or is_nullable_and_explicitly_set
+                ):
                     m[k] = val
 
         return m
+
+
+try:
+    TimeSheetUpdateBodyEntries.model_rebuild()
+except NameError:
+    pass
